@@ -21,12 +21,14 @@ public final class InMemorySessionStore implements ImportCircuitDataAccessInterf
     private Circuit currentCircuit;
     private CheckResult lastCheck;
     private Conversation conversation = Conversation.empty();
+    private int hintLevelReached;
 
     /** Also forgets the previous check, which belonged to the previous circuit. */
     @Override
     public synchronized void setCurrentCircuit(Circuit circuit) {
         this.currentCircuit = Objects.requireNonNull(circuit, "circuit");
         this.lastCheck = null;
+        this.hintLevelReached = 0;
     }
 
     /** @return the circuit last opened successfully, if any */
@@ -55,5 +57,15 @@ public final class InMemorySessionStore implements ImportCircuitDataAccessInterf
     @Override
     public synchronized void saveConversation(Conversation conversation) {
         this.conversation = Objects.requireNonNull(conversation, "conversation");
+    }
+
+    @Override
+    public synchronized int getHintLevelReached() {
+        return hintLevelReached;
+    }
+
+    @Override
+    public synchronized void setHintLevelReached(int level) {
+        this.hintLevelReached = level;
     }
 }

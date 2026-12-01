@@ -1,5 +1,6 @@
 package use_case.tutor_chat;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -92,5 +93,31 @@ class TutorSafetyFilterTest {
         final String result = filter.filter("Y = !A. Z = !B.");
 
         assertTrue(result.indexOf("step by step") == result.lastIndexOf("step by step"));
+    }
+
+    @Test
+    void withATableItOnlyRemovesTheRealAnswer() {
+        final java.util.Optional<entity.truthtable.TruthTable> table = java.util.Optional.of(
+                TutorTestCircuits.table(TutorTestCircuits.HALF_ADDER_TABLE));
+
+        final String result = filter.filter("An OR gate gives A OR B. Sum = A'B + AB'. Which rows differ?", table);
+
+        assertTrue(result.contains("An OR gate gives A OR B."));
+        assertTrue(result.contains("step by step"));
+        assertTrue(result.contains("Which rows differ?"));
+        assertFalse(result.contains("AB'"));
+    }
+
+    @Test
+    void withATableNegationsAreNotSentenceEnds() {
+        final java.util.Optional<entity.truthtable.TruthTable> table = java.util.Optional.of(
+                TutorTestCircuits.table(TutorTestCircuits.HALF_ADDER_TABLE));
+
+        assertEquals("What is !(A & B) on row 4?", filter.filter("What is !(A & B) on row 4?", table));
+    }
+
+    @Test
+    void withoutATableItKeepsTheCautiousFilter() {
+        assertEquals(filter.filter("Sum = A OR B."), filter.filter("Sum = A OR B.", java.util.Optional.empty()));
     }
 }

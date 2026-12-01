@@ -1,5 +1,6 @@
 package use_case.tutor_chat;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -24,6 +25,7 @@ class TutorChatInteractorTest {
         private Circuit circuit;
         private CheckResult lastCheck;
         private Conversation conversation = Conversation.empty();
+        private int hintLevelReached;
 
         @Override
         public Optional<Circuit> getCurrentCircuit() {
@@ -43,6 +45,16 @@ class TutorChatInteractorTest {
         @Override
         public void saveConversation(Conversation updatedConversation) {
             this.conversation = updatedConversation;
+        }
+
+        @Override
+        public int getHintLevelReached() {
+            return hintLevelReached;
+        }
+
+        @Override
+        public void setHintLevelReached(int level) {
+            this.hintLevelReached = level;
         }
     }
 
@@ -202,6 +214,7 @@ class TutorChatInteractorTest {
         tutor.failure = "Primary offline";
         final FallbackTutorGateway fallback = new FallbackTutorGateway(tutor, new RuleBasedTutor());
         final TutorChatInteractor fallbackInteractor = new TutorChatInteractor(session, fallback, presenter);
+        session.hintLevelReached = 1;
 
         fallbackInteractor.send(new TutorChatInputData("How does an XOR gate work?", 2));
 
@@ -232,6 +245,7 @@ class TutorChatInteractorTest {
 
     @Test
     void hintLevelReachesTheGatewayRequest() {
+        session.hintLevelReached = 2;
         interactor.send(new TutorChatInputData("Help", 3));
 
         assertEquals(3, tutor.requests.get(0).hintLevel());
@@ -244,5 +258,67 @@ class TutorChatInteractorTest {
         final List<ChatMessage> sent = tutor.requests.get(0).conversation().messages();
         assertTrue(sent.get(sent.size() - 1).text().contains("Hint 1"));
         assertEquals(ChatMessage.fromStudent("Why is Sum wrong?"), session.conversation.messages().get(0));
+    }
+
+    @Test
+    void hintTwoIsLockedUntilHintOneWasUsed() {
+        interactor.send(new TutorChatInputData("Help", 2));
+
+        assertTrue(presenter.error.contains("Try Hint 1 first"));
+        assertTrue(tutor.requests.isEmpty());
+        assertTrue(session.conversation.isEmpty());
+    }
+
+    @Test
+    void hintsUnlockOneAfterAnother() {
+        interactor.send(new TutorChatInputData("Help", 1));
+        assertEquals(2, presenter.success.hintsUnlocked());
+
+        interactor.send(new TutorChatInputData("More", 2));
+        assertEquals(3, presenter.success.hintsUnlocked());
+        assertEquals(2, session.hintLevelReached);
+    }
+
+    @Test
+    void normalChatAndRepeatedHintsDoNotUnlockMore() {
+        interactor.send(new TutorChatInputData("Help"));
+        assertEquals(1, presenter.success.hintsUnlocked());
+
+        interactor.send(new TutorChatInputData("Help", 1));
+        interactor.send(new TutorChatInputData("Again", 1));
+        assertEquals(2, presenter.success.hintsUnlocked());
+    }
+
+    @Test
+    void aFailedReplyDoesNotUnlockTheNextHint() {
+        tutor.failure = "down";
+
+        interactor.send(new TutorChatInputData("Help", 1));
+
+        assertEquals(0, session.hintLevelReached);
+    }
+
+    @Test
+    void theTutorIsToldWhichGateIsProbablyWrong() {
+        session.circuit = TutorTestCircuits.halfAdderWithOrForSum();
+        session.lastCheck = TutorTestCircuits.check(session.circuit, TutorTestCircuits.HALF_ADDER_TABLE);
+
+        interactor.send(new TutorChatInputData("Why is Sum wrong?"));
+
+        assertEquals(entity.circuit.GateType.OR,
+                tutor.requests.get(0).diagnosis().topSuspect().orElseThrow().type());
+    }
+
+    @Test
+    void anAnswerForTheCheckedTableIsRemovedButSafeTextIsKept() {
+        session.circuit = TutorTestCircuits.halfAdderWithOrForSum();
+        session.lastCheck = TutorTestCircuits.check(session.circuit, TutorTestCircuits.HALF_ADDER_TABLE);
+        tutor.reply = "Your OR gate gives A OR B. The fix is Sum = A ^ B.";
+
+        interactor.send(new TutorChatInputData("Just tell me"));
+
+        final String shown = presenter.success.messages().get(1).text();
+        assertTrue(shown.startsWith("Your OR gate gives A OR B."), shown);
+        assertFalse(shown.contains("A ^ B"), shown);
     }
 }

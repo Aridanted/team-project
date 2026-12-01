@@ -57,4 +57,21 @@ class TutorChatPresenterTest {
         assertEquals(1, viewModel.getState().getMessages().size());
         assertEquals("The tutor could not answer: offline", viewModel.getState().getError());
     }
+
+    @Test
+    void showsHowManyHintsAreUnlocked() {
+        presenter.prepareSuccessView(new TutorChatOutputData(List.of(), 2));
+
+        assertEquals(2, viewModel.getState().getHintsUnlocked());
+    }
+
+    @Test
+    void aLockedHintShowsWhyAndLocksTheButtonsAgain() {
+        presenter.prepareSuccessView(new TutorChatOutputData(List.of(), 3));
+
+        presenter.prepareHintLockedView("Try Hint 1 first.", 1);
+
+        assertEquals("Try Hint 1 first.", viewModel.getState().getError());
+        assertEquals(1, viewModel.getState().getHintsUnlocked());
+    }
 }

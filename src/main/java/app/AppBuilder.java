@@ -14,6 +14,7 @@ import data_access.circ.CircuitXmlEncoder;
 import data_access.circ.LogisimCircuitWriter;
 import data_access.file.TableFileStore;
 import data_access.json.CircuitJsonCodec;
+import data_access.json.JsonConversationStore;
 import data_access.json.JsonSettingsStore;
 import data_access.llm.JdkHttpTransport;
 import data_access.llm.LlmClient;
@@ -51,6 +52,8 @@ import interface_adapter.table_file.TableFileViewModel;
 import interface_adapter.tutor_chat.TutorChatController;
 import interface_adapter.tutor_chat.TutorChatPresenter;
 import interface_adapter.tutor_chat.TutorChatViewModel;
+import interface_adapter.tutor_history.TutorHistoryController;
+import interface_adapter.tutor_history.TutorHistoryPresenter;
 import interface_adapter.build_circuit.BuildCircuitController;
 import interface_adapter.build_circuit.BuildCircuitPresenter;
 import interface_adapter.build_circuit.BuildCircuitViewModel;
@@ -67,6 +70,7 @@ import use_case.tutor_chat.FallbackTutorGateway;
 import use_case.tutor_chat.RuleBasedTutor;
 import use_case.tutor_chat.TutorChatInteractor;
 import use_case.tutor_chat.TutorGateway;
+import use_case.tutor_history.TutorHistoryInteractor;
 import use_case.build_circuit.BuildCircuitInteractor;
 import use_case.build_circuit.DesignAssembler;
 import use_case.build_circuit.DesignValidator;
@@ -167,7 +171,9 @@ public final class AppBuilder {
                 new RuleBasedTutor());
         TutorChatController controller = new TutorChatController(
                 new TutorChatInteractor(session, tutor, new TutorChatPresenter(viewModel)));
-        return new TutorChatView(controller, viewModel);
+        TutorHistoryController history = new TutorHistoryController(new TutorHistoryInteractor(
+                session, new JsonConversationStore(), new TutorHistoryPresenter(viewModel)));
+        return new TutorChatView(controller, viewModel, history);
     }
 
     /** Creates the Builder tab using the shared AI client and circuit preview layout. */

@@ -1,5 +1,8 @@
 package use_case.tutor_chat;
 
+import entity.simulation.CircuitSimulator;
+import entity.circuit.GateType;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -118,5 +121,63 @@ class RuleBasedTutorTest {
     private static CheckResult.RowResult row(int index, List<String> failingOutputs) {
         return new CheckResult.RowResult(index, List.of(Logic.ZERO), List.of(Logic.ONE), List.of(Logic.ONE),
                 failingOutputs);
+    }
+
+    @Test
+    void hintTwoNamesTheSuspectGateAndWhatItOutputs() {
+        final FaultReport report = wrongHalfAdderReport();
+        final String gate = report.topSuspect().orElseThrow().gateName();
+
+        final String hint = tutor.generateOfflineResponse("help", Optional.of(wrongHalfAdderCheck()), 2, report);
+
+        assertTrue(hint.contains("Look closely at " + gate + " (the OR gate feeding Sum)"), hint);
+        assertTrue(hint.contains("On row 4 (A = 1, B = 1) it outputs 1."), hint);
+    }
+
+    @Test
+    void hintThreeExplainsTheSuspectTypeWithoutNamingTheFix() {
+        final String hint = tutor.generateOfflineResponse("help", Optional.of(wrongHalfAdderCheck()), 3,
+                wrongHalfAdderReport());
+
+        assertTrue(hint.contains("An OR gate outputs 1 when at least one of its inputs is 1"), hint);
+        assertTrue(hint.contains("which gate type behaves exactly like that"), hint);
+        assertFalse(hint.contains("XOR"), hint);
+    }
+
+    @Test
+    void hintOneMentionsInputsSharedByTheFailingRows() {
+        final FaultReport report = new FaultReport(List.of("Y"),
+                List.of(new FaultReport.InputPattern("A", Logic.ONE)), List.of(), Optional.empty());
+
+        final String hint = tutor.generateOfflineResponse("help", Optional.of(failingCheck()), 1, report);
+
+        assertTrue(hint.contains("Every failing row has A = 1."), hint);
+    }
+
+    @Test
+    void diagnosedHintsSurviveTheSafetyFilter() {
+        final TutorSafetyFilter filter = new TutorSafetyFilter();
+        final Optional<CheckResult> check = Optional.of(wrongHalfAdderCheck());
+        for (int level = 1; level <= 3; level++) {
+            final String hint = tutor.generateOfflineResponse("help", check, level, wrongHalfAdderReport());
+
+            assertEquals(hint, filter.filter(hint, check.map(CheckResult::expected)));
+        }
+    }
+
+    @Test
+    void describesEveryGateType() {
+        for (GateType type : GateType.values()) {
+            assertFalse(RuleBasedTutor.behaviour(type).isBlank());
+        }
+    }
+
+    private static CheckResult wrongHalfAdderCheck() {
+        return TutorTestCircuits.check(TutorTestCircuits.halfAdderWithOrForSum(), TutorTestCircuits.HALF_ADDER_TABLE);
+    }
+
+    private static FaultReport wrongHalfAdderReport() {
+        return new FaultLocator(new CircuitSimulator()).analyse(
+                Optional.of(TutorTestCircuits.halfAdderWithOrForSum()), Optional.of(wrongHalfAdderCheck()));
     }
 }

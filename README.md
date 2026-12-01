@@ -104,15 +104,36 @@ in Logisim, so that I can study how it is built.
 **Alternative flows**
 - No key or a wrong key: AI features fall back to offline behaviour and explain why.
 
-### Use Case 5: Chat with the tutor (Ivy, draft)
+### Use Case 5: Chat with the tutor (Ivy)
 **Main flow**
 1. After checking a circuit, the student asks the tutor a question or presses Hint 1, 2 or 3.
-2. The tutor answers with a guiding question or hint that refers to the student's circuit and
+2. LogiCoach works out which gates are probably wrong (see below) and gives that to the tutor.
+3. The tutor answers with a guiding question or hint that refers to the student's circuit and
    failing rows, never with the full corrected circuit or expression.
+4. The student can save the chat to a file and open it again later.
 
 **Alternative flows**
 - The AI is unavailable: an offline tutor gives rule-based hints, and an "Offline" badge shows.
 - No circuit is open: the tutor answers general digital logic questions.
+- The student presses a hint they have not unlocked: hints unlock in order (Hint 2 after Hint 1,
+  Hint 3 after Hint 2) for each circuit, and the app says which hint to try first.
+- The AI's reply gives the answer away: that sentence is replaced with a guiding question.
+
+**How the tutor finds the faulty gate (`FaultLocator`).** For every gate that feeds a failing
+output, LogiCoach tries each small change students commonly get wrong (another gate type with the
+same inputs, or adding/removing an inversion on one input), simulates the changed circuit on the
+whole expected truth table, and counts how many failing rows the change repairs. Gates where one
+change fixes every row are the strongest suspects. It also notices inputs shared by every failing
+row ("every failing row has A = 1") and traces the first failing row through the suspect. Hint 1
+uses only the patterns, Hint 2 names the gate and what it outputs on that row, and Hint 3 explains
+how that gate type behaves. The fix itself is never shown.
+
+**How the tutor avoids giving the answer (`AnswerLeakDetector`).** Instead of blocking anything
+that looks like a formula, the safety filter reads the usual Boolean notations (`A & B`, `A AND B`,
+`AB`, `A'B + AB'`, `¬A`, `A ⊕ B`, ...), parses each candidate with the project's expression
+parser and evaluates it on the student's expected truth table. A sentence is removed only when its
+expression produces an output column exactly, so explanations such as "an OR gate gives A OR B"
+still reach the student.
 
 ### Use Case 6: Build a circuit from a description (Arian)
 **Main flow**

@@ -6,6 +6,7 @@ import entity.design.CircuitDescriber;
 import entity.design.NotDescribableException;
 import entity.simulation.Logic;
 import entity.truthtable.CheckResult;
+import use_case.tutor_chat.FaultReport;
 
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +33,11 @@ public final class TutorPromptBuilder {
             - End with one guiding question.
             - Reply in the language the student writes in.""";
 
+    static final String DIAGNOSIS_RULES = """
+            Private analysis by LogiCoach (never quote it and never say how to fix the gate). Use it to \
+            steer the student: for Hint 1 only hint at the area, for Hint 2 you may name the gate, for Hint 3 \
+            you may explain how that gate type behaves. Most likely faulty gates:""";
+
     static final String NO_CIRCUIT = "The student has no circuit open. Answer general digital logic questions.";
     static final String NOT_CHECKED = "The circuit has not been checked against a truth table yet.";
 
@@ -41,6 +47,40 @@ public final class TutorPromptBuilder {
     public TutorPromptBuilder(CircuitDescriber describer, CircuitJsonCodec codec) {
         this.describer = Objects.requireNonNull(describer, "describer");
         this.codec = Objects.requireNonNull(codec, "codec");
+    }
+
+    /**
+     * The system prompt plus a private note on which gates are probably wrong.
+     *
+     * @param circuit   the open circuit, if any
+     * @param lastCheck its latest check, if any
+     * @param diagnosis what the fault locator found; {@link FaultReport#NONE} adds nothing
+     * @return the system prompt
+     */
+    public String systemPrompt(Optional<Circuit> circuit, Optional<CheckResult> lastCheck, FaultReport diagnosis) {
+        String prompt = systemPrompt(circuit, lastCheck);
+        if (circuit.isEmpty() || diagnosis == null || diagnosis.suspects().isEmpty()) {
+            return prompt;
+        }
+        return prompt + "\n\n" + describe(diagnosis);
+    }
+
+    static String describe(FaultReport diagnosis) {
+        StringBuilder text = new StringBuilder(DIAGNOSIS_RULES);
+        for (FaultReport.Suspect suspect : diagnosis.suspects()) {
+            text.append("\n- ").append(suspect.gateName()).append(" (").append(suspect.type()).append(", feeds ")
+                    .append(String.join(", ", suspect.drives())).append("): ")
+                    .append(suspect.fixKind() == FaultReport.FixKind.GATE_TYPE
+                            ? "its gate type is probably wrong" : "one of its inputs probably needs (or must lose) "
+                            + "an inversion")
+                    .append(suspect.fixesAllRows() ? "; one change here fixes every row" : "; a change here fixes "
+                            + suspect.rowsFixed() + " failing row(s)");
+        }
+        if (!diagnosis.inputPatterns().isEmpty()) {
+            text.append("\nEvery failing row has ").append(String.join(", ", diagnosis.inputPatterns().stream()
+                    .map(p -> p.input() + "=" + p.value().symbol()).toList())).append('.');
+        }
+        return text.toString();
     }
 
     public String systemPrompt(Optional<Circuit> circuit, Optional<CheckResult> lastCheck) {

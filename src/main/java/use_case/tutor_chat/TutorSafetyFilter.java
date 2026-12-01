@@ -2,8 +2,11 @@ package use_case.tutor_chat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import entity.truthtable.TruthTable;
 
 /**
  * Filters tutor replies so they stay concise, remove code/headings, and never give full answers.
@@ -35,6 +38,62 @@ public class TutorSafetyFilter {
                     + "|\\b[A-Za-z][A-Za-z0-9_]?\\s*[&|^\\u00B7\\u2295]+\\s*[!~\\u00AC]?\\s*[A-Za-z(]"
     );
     private static final Pattern SENTENCE_PATTERN = Pattern.compile("[^.!?]+[.!?]?");
+
+    /** Sentence ends; "!" only counts when followed by a space, because "!A" is a negation. */
+    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.?!])\\s+");
+
+    private final AnswerLeakDetector leakDetector = new AnswerLeakDetector();
+
+    /**
+     * Sanitizes a reply using the student's expected truth table when there is one.
+     *
+     * <p>With a table, only expressions that actually <em>are</em> an output's answer are removed
+     * (see {@link AnswerLeakDetector}), so the tutor may still write "A AND B is 1 only when both
+     * are 1" while the answer is an XOR. Without a table it falls back to {@link #filter(String)},
+     * which removes anything that looks like a Boolean expression.
+     *
+     * @param rawReply the raw response text
+     * @param expected the student's expected truth table, if they have checked their circuit
+     * @return a safe, concise response string
+     */
+    public String filter(String rawReply, Optional<TruthTable> expected) {
+        if (expected == null || expected.isEmpty()) {
+            return filter(rawReply);
+        }
+        if (rawReply == null || rawReply.trim().isEmpty()) {
+            return UNAVAILABLE_MESSAGE;
+        }
+        final String result = redactLeaks(stripFormatting(rawReply), expected.get());
+        return result.isEmpty() ? UNAVAILABLE_MESSAGE : result;
+    }
+
+    private static String stripFormatting(String rawReply) {
+        String cleaned = rawReply.replaceAll("(?s)```.*?```", " ");
+        cleaned = cleaned.replaceAll("`([^`]*)`", "$1");
+        cleaned = cleaned.replaceAll("(?m)^\\s*#{1,6}\\s*.*$", " ");
+        return cleaned.replaceAll("\\s+", " ").trim();
+    }
+
+    /** Keeps at most six sentences and replaces each one that gives an answer away with one nudge. */
+    private String redactLeaks(String cleaned, TruthTable expected) {
+        final List<String> kept = new ArrayList<>();
+        boolean nudged = false;
+        for (String sentence : SENTENCE_END.split(cleaned)) {
+            if (kept.size() == MAX_SENTENCES) {
+                break;
+            }
+            if (sentence.isBlank()) {
+                continue;
+            }
+            if (leakDetector.findLeaks(sentence, expected).isEmpty()) {
+                kept.add(sentence.trim());
+            } else if (!nudged) {
+                kept.add(GENERIC_NUDGE);
+                nudged = true;
+            }
+        }
+        return String.join(" ", kept).trim();
+    }
 
     /**
      * Sanitizes a raw tutor reply before displaying it to the student.

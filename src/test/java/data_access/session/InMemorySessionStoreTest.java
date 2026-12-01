@@ -56,4 +56,14 @@ class InMemorySessionStoreTest {
 
         assertEquals(Optional.empty(), store.getLastCheck());
     }
+
+    @Test
+    void openingAnotherCircuitLocksTheHintsAgain() {
+        store.setCurrentCircuit(CircuitTestFactory.halfAdder());
+        store.setHintLevelReached(2);
+
+        store.setCurrentCircuit(CircuitTestFactory.fullAdder());
+
+        assertEquals(0, store.getHintLevelReached());
+    }
 }
