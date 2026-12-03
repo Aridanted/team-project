@@ -15,9 +15,10 @@ import java.util.Optional;
  * @param circuit      the circuit the student has open, if any
  * @param lastCheck    the latest check of that circuit, if any
  * @param hintLevel    0 for normal chat, 1 to 3 when the student pressed Hint 1 / 2 / 3
+ * @param diagnosis    which gates are probably wrong (see {@link FaultLocator}); NONE when unknown
  */
 public record TutorRequest(Conversation conversation, Optional<Circuit> circuit, Optional<CheckResult> lastCheck,
-                           int hintLevel) {
+                           int hintLevel, FaultReport diagnosis) {
 
     private static final int MAX_HINT_LEVEL = 3;
 
@@ -32,10 +33,24 @@ public record TutorRequest(Conversation conversation, Optional<Circuit> circuit,
         this(conversation, circuit, lastCheck, 0);
     }
 
+    /**
+     * Creates a request without a diagnosis.
+     *
+     * @param conversation the chat so far
+     * @param circuit      the open circuit, if any
+     * @param lastCheck    the latest check, if any
+     * @param hintLevel    0 for normal chat, 1 to 3 for a hint
+     */
+    public TutorRequest(Conversation conversation, Optional<Circuit> circuit, Optional<CheckResult> lastCheck,
+                        int hintLevel) {
+        this(conversation, circuit, lastCheck, hintLevel, FaultReport.NONE);
+    }
+
     public TutorRequest {
         Objects.requireNonNull(conversation, "conversation");
         Objects.requireNonNull(circuit, "circuit");
         Objects.requireNonNull(lastCheck, "lastCheck");
+        Objects.requireNonNull(diagnosis, "diagnosis");
         if (hintLevel < 0 || hintLevel > MAX_HINT_LEVEL) {
             throw new IllegalArgumentException("hint level must be 0 to " + MAX_HINT_LEVEL);
         }

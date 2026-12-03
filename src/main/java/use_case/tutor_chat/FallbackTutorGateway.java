@@ -58,7 +58,8 @@ public class FallbackTutorGateway implements TutorGateway {
         final String studentMsg = extractLatestMessage(request);
         final Optional<CheckResult> lastCheck = request != null ? request.lastCheck() : Optional.empty();
         final int hintLevel = request != null ? request.hintLevel() : 0;
-        return TutorReply.offline(offlineTutor.generateOfflineResponse(studentMsg, lastCheck, hintLevel));
+        return TutorReply.offline(offlineTutor.generateOfflineResponse(studentMsg, lastCheck, hintLevel,
+                request != null ? request.diagnosis() : FaultReport.NONE));
     }
 
     private String extractLatestMessage(TutorRequest request) {

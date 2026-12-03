@@ -6,10 +6,12 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
 import javax.swing.JButton;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
@@ -17,11 +19,13 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 import interface_adapter.tutor_chat.ChatBubble;
 import interface_adapter.tutor_chat.TutorChatController;
 import interface_adapter.tutor_chat.TutorChatState;
 import interface_adapter.tutor_chat.TutorChatViewModel;
+import interface_adapter.tutor_history.TutorHistoryController;
 
 /**
  * The right side of the workspace: chat with the AI tutor about the circuit open on the left.
@@ -40,7 +44,14 @@ public final class TutorChatView extends JPanel {
     static final String INTRO = "Ask the tutor about your circuit. Open and check it on the left "
             + "first so the tutor can see which rows fail.";
 
+    private static final String CHAT_EXTENSION = "json";
+
     private final transient TutorChatController controller;
+    private final transient TutorHistoryController historyController;
+    private final JButton saveChatButton = new JButton("Save chat");
+    private final JButton openChatButton = new JButton("Open chat");
+    private final JFileChooser chatChooser = new JFileChooser();
+    private int hintsUnlocked = 1;
 
     private final ChatBubbleList transcript = new ChatBubbleList();
     private final JScrollPane transcriptScroll = new JScrollPane(transcript,
@@ -64,8 +75,22 @@ public final class TutorChatView extends JPanel {
      * @param viewModel the tutor chat view model
      */
     public TutorChatView(TutorChatController controller, TutorChatViewModel viewModel) {
+        this(controller, viewModel, null);
+    }
+
+    /**
+     * Constructs a TutorChatView that can also save and open chats.
+     *
+     * @param controller the tutor chat controller
+     * @param viewModel the tutor chat view model
+     * @param historyController saves and opens chats; null hides those buttons
+     */
+    public TutorChatView(TutorChatController controller, TutorChatViewModel viewModel,
+                         TutorHistoryController historyController) {
         super(new BorderLayout(Styles.GAP, Styles.GAP));
         this.controller = Objects.requireNonNull(controller, "controller");
+        this.historyController = historyController;
+        chatChooser.setFileFilter(new FileNameExtensionFilter("LogiCoach chat (*.json)", CHAT_EXTENSION));
         setBorder(Styles.padding());
         setMinimumSize(new Dimension(MIN_WIDTH, 0));
 
@@ -79,9 +104,12 @@ public final class TutorChatView extends JPanel {
         hint1Button.addActionListener(e -> sendWithHint(HINT_LEVEL_1));
         hint2Button.addActionListener(e -> sendWithHint(HINT_LEVEL_2));
         hint3Button.addActionListener(e -> sendWithHint(HINT_LEVEL_3));
+        saveChatButton.addActionListener(e -> saveChat());
+        openChatButton.addActionListener(e -> openChat());
 
         viewModel.addPropertyChangeListener(OnEventThread.listener(
                 e -> show((TutorChatState) e.getNewValue())));
+        updateHintButtons(false);
         render();
     }
 
@@ -108,7 +136,13 @@ public final class TutorChatView extends JPanel {
         left.add(title);
         left.add(busy);
         row.add(left, BorderLayout.CENTER);
-        row.add(clearButton, BorderLayout.EAST);
+        final JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, Styles.GAP, 0));
+        if (historyController != null) {
+            right.add(openChatButton);
+            right.add(saveChatButton);
+        }
+        right.add(clearButton);
+        row.add(right, BorderLayout.EAST);
         return row;
     }
 
@@ -154,9 +188,31 @@ public final class TutorChatView extends JPanel {
         }, message -> Styles.setMessage(error, message));
     }
 
+    private void saveChat() {
+        if (chatChooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        String path = chatChooser.getSelectedFile().getPath();
+        if (!path.toLowerCase(Locale.ROOT).endsWith("." + CHAT_EXTENSION)) {
+            path = path + "." + CHAT_EXTENSION;
+        }
+        historyController.save(path);
+    }
+
+    private void openChat() {
+        if (pending == null && chatChooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            historyController.load(chatChooser.getSelectedFile().getPath());
+        }
+    }
+
     private void show(TutorChatState state) {
         messages = state.getMessages();
+        hintsUnlocked = state.getHintsUnlocked();
         Styles.setMessage(error, state.getError());
+        if (pending == null) {
+            Styles.setMessage(busy, state.getNotice());
+        }
+        updateHintButtons(pending != null);
         if (!state.getError().isEmpty()) {
             restorePending();
         }
@@ -176,10 +232,20 @@ public final class TutorChatView extends JPanel {
     private void setBusy(boolean isBusy) {
         sendButton.setEnabled(!isBusy);
         clearButton.setEnabled(!isBusy);
-        hint1Button.setEnabled(!isBusy);
-        hint2Button.setEnabled(!isBusy);
-        hint3Button.setEnabled(!isBusy);
+        saveChatButton.setEnabled(!isBusy);
+        openChatButton.setEnabled(!isBusy);
+        updateHintButtons(isBusy);
         Styles.setMessage(busy, isBusy ? "Tutor is thinking..." : "");
+    }
+
+    /** Hint 2 unlocks after Hint 1 and Hint 3 after Hint 2, for the open circuit. */
+    private void updateHintButtons(boolean isBusy) {
+        final JButton[] buttons = {hint1Button, hint2Button, hint3Button};
+        for (int i = 0; i < buttons.length; i++) {
+            final int level = i + 1;
+            buttons[i].setEnabled(!isBusy && level <= hintsUnlocked);
+            buttons[i].setToolTipText(level <= hintsUnlocked ? null : "Use Hint " + (level - 1) + " first");
+        }
     }
 
     private void render() {
