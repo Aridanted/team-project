@@ -42,4 +42,9 @@ public final class TutorChatController {
     public void clear() {
         interactor.clear();
     }
+
+    /** Updates the tutor after the open circuit changed, so locked hints show as locked. */
+    public void refresh() {
+        interactor.refresh();
+    }
 }

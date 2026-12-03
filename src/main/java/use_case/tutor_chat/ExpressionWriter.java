@@ -9,7 +9,8 @@ import use_case.tutor_chat.AnswerLeakDetector.Token;
 /**
  * Rewrites textbook Boolean notation as the syntax {@code ExpressionParser} reads: a prime
  * ({@code A'}, {@code (A+B)'}) becomes a leading {@code !}, and two operands next to each other
- * ({@code AB}, {@code A'B}, {@code A(B+C)}) get an explicit {@code &} between them.
+ * ({@code AB}, {@code A'B}, {@code A(B+C)}) get an explicit {@code &} between them. NAND, NOR and
+ * XNOR are rewritten by {@link NegatedOperatorRewriter}.
  */
 final class ExpressionWriter {
 
@@ -57,11 +58,15 @@ final class ExpressionWriter {
             hasOperator |= isOperator(kind);
             afterOperand = endsOperand(kind);
         }
-        return hasOperator ? String.join(" ", out) : null;
+        if (!hasOperator) {
+            return null;
+        }
+        return NegatedOperatorRewriter.needed(out) ? NegatedOperatorRewriter.rewrite(out) : String.join(" ", out);
     }
 
     private static boolean isOperator(Kind kind) {
-        return kind == Kind.AND || kind == Kind.OR || kind == Kind.XOR || kind == Kind.NOT || kind == Kind.PRIME;
+        return kind != Kind.VARIABLE && kind != Kind.CONSTANT && kind != Kind.LPAREN && kind != Kind.RPAREN
+                && kind != Kind.BREAK;
     }
 
     private static boolean endsOperand(Kind kind) {
@@ -78,6 +83,9 @@ final class ExpressionWriter {
             case OR -> "|";
             case XOR -> "^";
             case NOT -> "!";
+            case NAND -> NegatedOperatorRewriter.NAND;
+            case NOR -> NegatedOperatorRewriter.NOR;
+            case XNOR -> NegatedOperatorRewriter.XNOR;
             default -> "?";
         };
     }

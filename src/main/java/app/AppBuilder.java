@@ -173,6 +173,14 @@ public final class AppBuilder {
                 new TutorChatInteractor(session, tutor, new TutorChatPresenter(viewModel)));
         TutorHistoryController history = new TutorHistoryController(new TutorHistoryInteractor(
                 session, new JsonConversationStore(), new TutorHistoryPresenter(viewModel)));
+        // Opening a circuit, or "Use as current circuit" in the Builder, resets the hint ladder in
+        // the session; refresh the tutor so its Hint 2 / Hint 3 buttons lock again.
+        importViewModel.addPropertyChangeListener(OnEventThread.listener(event -> {
+            var state = importViewModel.getState();
+            if (state.getError().isEmpty() && state.isLoaded()) {
+                controller.refresh();
+            }
+        }));
         return new TutorChatView(controller, viewModel, history);
     }
 

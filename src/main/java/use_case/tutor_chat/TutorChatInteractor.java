@@ -128,6 +128,12 @@ public final class TutorChatInteractor implements TutorChatInputBoundary {
     }
 
     @Override
+    public void refresh() {
+        presenter.prepareSuccessView(TutorChatOutputData.of(session.getConversation(),
+                session.getHintLevelReached() + 1));
+    }
+
+    @Override
     public void clear() {
         session.saveConversation(Conversation.empty());
         presenter.prepareSuccessView(TutorChatOutputData.of(Conversation.empty(),

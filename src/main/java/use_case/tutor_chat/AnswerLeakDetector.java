@@ -168,7 +168,7 @@ public final class AnswerLeakDetector {
 
     /** What a piece of the reply means in Boolean algebra. */
     enum Kind {
-        VARIABLE, CONSTANT, NOT, AND, OR, XOR, LPAREN, RPAREN, PRIME, BREAK
+        VARIABLE, CONSTANT, NOT, AND, OR, XOR, NAND, NOR, XNOR, LPAREN, RPAREN, PRIME, BREAK
     }
 
     /**
@@ -185,11 +185,17 @@ public final class AnswerLeakDetector {
     /** Splits a reply into tokens; anything that is not Boolean notation becomes a BREAK. */
     static final class Tokenizer {
         private static final Map<String, Kind> WORDS = Map.of(
-                "AND", Kind.AND, "OR", Kind.OR, "XOR", Kind.XOR, "NOT", Kind.NOT);
-        private static final String AND_SYMBOLS = "&*·∧⋅";
-        private static final String OR_SYMBOLS = "|+∨";
-        private static final String XOR_SYMBOLS = "^⊕";
-        private static final String NOT_SYMBOLS = "!~¬";
+                "AND", Kind.AND, "OR", Kind.OR, "XOR", Kind.XOR, "NOT", Kind.NOT,
+                "NAND", Kind.NAND, "NOR", Kind.NOR, "XNOR", Kind.XNOR);
+        /** Symbols for each operator; NAND, NOR and XNOR as the Sheffer stroke, Peirce arrow and odot. */
+        private static final Map<Character, Kind> SYMBOLS = Map.ofEntries(
+                Map.entry('&', Kind.AND), Map.entry('*', Kind.AND), Map.entry('\u00B7', Kind.AND),
+                Map.entry('\u2227', Kind.AND), Map.entry('\u22C5', Kind.AND),
+                Map.entry('|', Kind.OR), Map.entry('+', Kind.OR), Map.entry('\u2228', Kind.OR),
+                Map.entry('^', Kind.XOR), Map.entry('\u2295', Kind.XOR),
+                Map.entry('!', Kind.NOT), Map.entry('~', Kind.NOT), Map.entry('\u00AC', Kind.NOT),
+                Map.entry('\u2191', Kind.NAND), Map.entry('\u2193', Kind.NOR), Map.entry('\u2299', Kind.XNOR),
+                Map.entry('(', Kind.LPAREN), Map.entry(')', Kind.RPAREN));
         private static final String PRIME_SYMBOLS = "'’′";
 
         private final String text;
@@ -277,16 +283,9 @@ public final class AnswerLeakDetector {
         private void readSymbol(char current) {
             final int start = position++;
             final String symbol = String.valueOf(current);
-            if (AND_SYMBOLS.indexOf(current) >= 0) {
-                add(Kind.AND, symbol, start, position);
-            } else if (OR_SYMBOLS.indexOf(current) >= 0) {
-                add(Kind.OR, symbol, start, position);
-            } else if (XOR_SYMBOLS.indexOf(current) >= 0) {
-                add(Kind.XOR, symbol, start, position);
-            } else if (NOT_SYMBOLS.indexOf(current) >= 0) {
-                add(Kind.NOT, symbol, start, position);
-            } else if (current == '(' || current == ')') {
-                add(current == '(' ? Kind.LPAREN : Kind.RPAREN, symbol, start, position);
+            final Kind kind = SYMBOLS.get(current);
+            if (kind != null) {
+                add(kind, symbol, start, position);
             } else if (PRIME_SYMBOLS.indexOf(current) >= 0 && followsOperand(start)) {
                 add(Kind.PRIME, symbol, start, position);
             } else {

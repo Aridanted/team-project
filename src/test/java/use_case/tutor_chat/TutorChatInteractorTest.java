@@ -321,4 +321,33 @@ class TutorChatInteractorTest {
         assertTrue(shown.startsWith("Your OR gate gives A OR B."), shown);
         assertFalse(shown.contains("A ^ B"), shown);
     }
+
+    @Test
+    void refreshShowsTheHintsUnlockedForTheCircuitOpenNow() {
+        session.conversation = Conversation.empty().append(ChatMessage.fromStudent("Help"));
+        session.hintLevelReached = 0;
+
+        interactor.refresh();
+
+        assertEquals(1, presenter.success.hintsUnlocked());
+        assertEquals(1, presenter.success.messages().size());
+    }
+
+    @Test
+    void openingAnotherCircuitLocksHintTwoAndThreeOnTheScreenAgain() {
+        final data_access.session.InMemorySessionStore store = new data_access.session.InMemorySessionStore();
+        final interface_adapter.tutor_chat.TutorChatViewModel viewModel =
+                new interface_adapter.tutor_chat.TutorChatViewModel();
+        final TutorChatInteractor real = new TutorChatInteractor(store, tutor,
+                new interface_adapter.tutor_chat.TutorChatPresenter(viewModel));
+        store.setCurrentCircuit(CircuitTestFactory.halfAdder());
+        real.send(new TutorChatInputData("Help", 1));
+        real.send(new TutorChatInputData("More", 2));
+        assertEquals(3, viewModel.getState().getHintsUnlocked());
+
+        store.setCurrentCircuit(CircuitTestFactory.fullAdder());
+        real.refresh();
+
+        assertEquals(1, viewModel.getState().getHintsUnlocked());
+    }
 }

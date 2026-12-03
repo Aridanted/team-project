@@ -8,4 +8,10 @@ public interface TutorChatInputBoundary {
 
     /** Forgets the conversation. */
     void clear();
+
+    /**
+     * Shows the conversation and the hints unlocked for the circuit that is open now, for example
+     * after another circuit was opened (which locks Hint 2 and Hint 3 again).
+     */
+    void refresh();
 }
