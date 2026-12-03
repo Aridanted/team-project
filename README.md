@@ -5,14 +5,14 @@ Logisim, write down how it should behave, and see exactly which cases it gets wr
 hints from an AI tutor that guides you without giving the answer, or have the app build a
 working example circuit from a plain-English description.
 
-![The Circuit tab: a half adder checked against a table with one wrong row](docs/images/circuit-tab.png)
+![Workspace showing a half-adder with all four truth-table rows passing](docs/images/circuit-tab.png)
 
 ## Team Information
 
 ### Team Members
 
 - Aryan Pournajafian: open and check a circuit; save and load expected truth tables
-- Thi Vinh Duy (Alice) Nguyen: AI settings (API key and connection test); the circuit JSON format the tutor and builder send to the AI; the main window and Workspace layout
+- Thi Vinh Duy (Alice) Nguyen: AI settings (API key and connection test); the shared circuit JSON format used by the tutor and builder; the main window and Workspace layout
 - Hai Yen (Ivy) Mai: AI tutor chat
 - Arian Mahlooji: AI circuit builder
 
@@ -100,8 +100,8 @@ in Logisim, so that I can study how it is built.
 1. The student enters an API key for Claude (recommended), Gemini or ChatGPT, picks which provider
    to try first, and saves. The settings take effect immediately and are remembered next time.
 2. The student tests the connection and sees "Connected" or a plain explanation of what failed.
-3. When the tutor or builder uses the AI, the app sends the circuit as compact JSON and tries the
-   providers in the chosen order.
+3. The tutor sends the current circuit as compact JSON. The builder sends a plain-English
+   description and receives a circuit design as JSON. Both try providers in the chosen order.
 
 **Alternative flows**
 - No key: the tutor switches to offline hints with an "Offline" badge.
