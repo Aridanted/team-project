@@ -12,7 +12,7 @@ working example circuit from a plain-English description.
 ### Team Members
 
 - Aryan Pournajafian: open and check a circuit; save and load expected truth tables
-- Thi Vinh Duy (Alice) Nguyen: AI settings (API key and connection test)
+- Thi Vinh Duy (Alice) Nguyen: AI settings (API key and connection test); the circuit JSON format the tutor and builder send to the AI; the main window and Workspace layout
 - Hai Yen (Ivy) Mai: AI tutor chat
 - Arian Mahlooji: AI circuit builder
 
@@ -43,8 +43,9 @@ that I can see exactly which rows of my circuit are wrong. I also want to save t
 and load it later, so I don't have to type it again.
 
 ### User Story 2: Connect the AI (Alice)
-As a student, I want to enter my AI API key once and test the connection, so that the AI features
-work without setup every time.
+As a student, I want to enter my AI API keys once, choose which AI to try first, and test the
+connection, so that the tutor and the circuit builder work every time I open the app, and keep
+working even when one AI service is down.
 
 ### User Story 3: Get unstuck (Ivy)
 As a student with a failing circuit, I want to chat with a tutor that knows my circuit and nudges
@@ -97,12 +98,16 @@ in Logisim, so that I can study how it is built.
 ### Use Case 4: Set up the AI connection (Alice)
 **Main flow**
 1. The student enters an API key for Claude (recommended), Gemini or ChatGPT, picks which provider
-   to try first, and saves.
+   to try first, and saves. The settings take effect immediately and are remembered next time.
 2. The student tests the connection and sees "Connected" or a plain explanation of what failed.
-3. The key is remembered the next time the app starts.
+3. When the tutor or builder uses the AI, the app sends the circuit as compact JSON and tries the
+   providers in the chosen order.
 
 **Alternative flows**
-- No key or a wrong key: AI features fall back to offline behaviour and explain why.
+- No key: the tutor switches to offline hints with an "Offline" badge.
+- Connection fails: the app names the cause (wrong key, no internet, too many requests, ...)
+  without ever showing the key.
+- A provider fails during use: the app automatically tries the next one.
 
 ### Use Case 5: Chat with the tutor (Ivy, draft)
 **Main flow**
@@ -195,7 +200,7 @@ Class diagram: [`docs/diagrams/entities.puml`](docs/diagrams/entities.puml)
 
 ### Domain services
 - `CircuitSimulator`, `TruthTableChecker` and `TruthTableGenerator` compute a circuit's outputs,
-compare a circuit with a table, and list a circuit's full table.
+  compare a circuit with a table, and list a circuit's full table.
 - `entity.expression` parses and evaluates Boolean expressions such as `A & !B | C` and reports syntax errors with zero-based character positions.
 
 ---
