@@ -16,4 +16,17 @@ public interface TutorChatDataAccessInterface {
     Conversation getConversation();
 
     void saveConversation(Conversation conversation);
+
+    /**
+     * @return the highest hint level (0 to 3) the student has used on the open circuit; opening
+     *         another circuit resets it to 0
+     */
+    int getHintLevelReached();
+
+    /**
+     * Remembers the highest hint level used on the open circuit.
+     *
+     * @param level 0 to 3
+     */
+    void setHintLevelReached(int level);
 }

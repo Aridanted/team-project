@@ -1,5 +1,7 @@
 package data_access.llm.tutor;
 
+import use_case.tutor_chat.FaultReport;
+import use_case.tutor_chat.FaultLocator;
 import data_access.json.CircuitJsonCodec;
 import entity.circuit.Circuit;
 import entity.circuit.CircuitTestFactory;
@@ -100,5 +102,30 @@ class TutorPromptBuilderTest {
         String prompt = builder.systemPrompt(Optional.of(halfAdder), Optional.of(check));
 
         assertTrue(prompt.contains("passes all 4 rows"), prompt);
+    }
+
+    @Test
+    void addsThePrivateDiagnosisWhenThereAreSuspects() throws Exception {
+        Circuit circuit = entity.circuit.CircuitTestFactory.builder("wrong")
+                .input("A").input("B")
+                .gate("s", entity.circuit.GateType.OR, "A", "B")
+                .output("Sum", "s")
+                .build();
+        CheckResult check = check(circuit, "inputs: A B\noutputs: Sum\n0 0 | 0\n0 1 | 1\n1 0 | 1\n1 1 | 0\n");
+        FaultReport diagnosis = new FaultLocator(new CircuitSimulator()).analyse(Optional.of(circuit),
+                Optional.of(check));
+
+        String prompt = builder.systemPrompt(Optional.of(circuit), Optional.of(check), diagnosis);
+
+        assertTrue(prompt.startsWith(builder.systemPrompt(Optional.of(circuit), Optional.of(check))));
+        assertTrue(prompt.contains(TutorPromptBuilder.DIAGNOSIS_RULES));
+        assertTrue(prompt.contains("- g1 (OR, feeds Sum): its gate type is probably wrong; one change here fixes "
+                + "every row"), prompt);
+    }
+
+    @Test
+    void withoutSuspectsThePromptIsUnchanged() {
+        assertEquals(builder.systemPrompt(Optional.empty(), Optional.empty()),
+                builder.systemPrompt(Optional.empty(), Optional.empty(), FaultReport.NONE));
     }
 }

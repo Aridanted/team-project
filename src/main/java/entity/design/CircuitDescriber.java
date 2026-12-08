@@ -30,6 +30,17 @@ public final class CircuitDescriber {
     private static final String GATE_PREFIX = "g";
 
     /**
+     * Names every gate the same way {@link #describe} does, so other features (such as the
+     * offline tutor) can talk about "g2" and mean the same gate the AI sees.
+     *
+     * @param circuit any circuit
+     * @return gate id to gate name ({@code g1}, {@code g2}, ...)
+     */
+    public static Map<String, String> gateNames(Circuit circuit) {
+        return Map.copyOf(nameGates(inPositionOrder(circuit.gates()), circuit));
+    }
+
+    /**
      * @throws NotDescribableException if the circuit has unsupported components, an unconnected
      *                                 or multiply-driven wire, labels that are not valid names,
      *                                 or exceeds the design limits

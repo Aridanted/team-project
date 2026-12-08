@@ -5,14 +5,14 @@ Logisim, write down how it should behave, and see exactly which cases it gets wr
 hints from an AI tutor that guides you without giving the answer, or have the app build a
 working example circuit from a plain-English description.
 
-![The Circuit tab: a half adder checked against a table with one wrong row](docs/images/circuit-tab.png)
+![Workspace showing a half-adder with all four truth-table rows passing](docs/images/circuit-tab.png)
 
 ## Team Information
 
 ### Team Members
 
 - Aryan Pournajafian: open and check a circuit; save and load expected truth tables
-- Thi Vinh Duy (Alice) Nguyen: AI settings (API key and connection test)
+- Thi Vinh Duy (Alice) Nguyen: AI settings (API key and connection test); the shared circuit JSON format used by the tutor and builder; the main window and Workspace layout
 - Hai Yen (Ivy) Mai: AI tutor chat
 - Arian Mahlooji: AI circuit builder
 
@@ -43,8 +43,9 @@ that I can see exactly which rows of my circuit are wrong. I also want to save t
 and load it later, so I don't have to type it again.
 
 ### User Story 2: Connect the AI (Alice)
-As a student, I want to enter my AI API key once and test the connection, so that the AI features
-work without setup every time.
+As a student, I want to enter my AI API keys once, choose which AI to try first, and test the
+connection, so that the tutor and the circuit builder work every time I open the app, and keep
+working even when one AI service is down.
 
 ### User Story 3: Get unstuck (Ivy)
 As a student with a failing circuit, I want to chat with a tutor that knows my circuit and nudges
@@ -97,22 +98,47 @@ in Logisim, so that I can study how it is built.
 ### Use Case 4: Set up the AI connection (Alice)
 **Main flow**
 1. The student enters an API key for Claude (recommended), Gemini or ChatGPT, picks which provider
-   to try first, and saves.
+   to try first, and saves. The settings take effect immediately and are remembered next time.
 2. The student tests the connection and sees "Connected" or a plain explanation of what failed.
-3. The key is remembered the next time the app starts.
+3. The tutor sends the current circuit as compact JSON. The builder sends a plain-English
+   description and receives a circuit design as JSON. Both try providers in the chosen order.
 
 **Alternative flows**
-- No key or a wrong key: AI features fall back to offline behaviour and explain why.
+- No key: the tutor switches to offline hints with an "Offline" badge.
+- Connection fails: the app names the cause (wrong key, no internet, too many requests, ...)
+  without ever showing the key.
+- A provider fails during use: the app automatically tries the next one.
 
-### Use Case 5: Chat with the tutor (Ivy, draft)
+### Use Case 5: Chat with the tutor (Ivy)
 **Main flow**
 1. After checking a circuit, the student asks the tutor a question or presses Hint 1, 2 or 3.
-2. The tutor answers with a guiding question or hint that refers to the student's circuit and
+2. LogiCoach works out which gates are probably wrong (see below) and gives that to the tutor.
+3. The tutor answers with a guiding question or hint that refers to the student's circuit and
    failing rows, never with the full corrected circuit or expression.
+4. The student can save the chat to a file and open it again later.
 
 **Alternative flows**
 - The AI is unavailable: an offline tutor gives rule-based hints, and an "Offline" badge shows.
 - No circuit is open: the tutor answers general digital logic questions.
+- The student presses a hint they have not unlocked: hints unlock in order (Hint 2 after Hint 1,
+  Hint 3 after Hint 2) for each circuit, and the app says which hint to try first.
+- The AI's reply gives the answer away: that sentence is replaced with a guiding question.
+
+**How the tutor finds the faulty gate (`FaultLocator`).** For every gate that feeds a failing
+output, LogiCoach tries each small change students commonly get wrong (another gate type with the
+same inputs, or adding/removing an inversion on one input), simulates the changed circuit on the
+whole expected truth table, and counts how many failing rows the change repairs. Gates where one
+change fixes every row are the strongest suspects. It also notices inputs shared by every failing
+row ("every failing row has A = 1") and traces the first failing row through the suspect. Hint 1
+uses only the patterns, Hint 2 names the gate and what it outputs on that row, and Hint 3 explains
+how that gate type behaves. The fix itself is never shown.
+
+**How the tutor avoids giving the answer (`AnswerLeakDetector`).** Instead of blocking anything
+that looks like a formula, the safety filter reads the usual Boolean notations (`A & B`, `A AND B`,
+`AB`, `A'B + AB'`, `¬A`, `A ⊕ B`, ...), parses each candidate with the project's expression
+parser and evaluates it on the student's expected truth table. A sentence is removed only when its
+expression produces an output column exactly, so explanations such as "an OR gate gives A OR B"
+still reach the student.
 
 ### Use Case 6: Build a circuit from a description (Arian)
 **Main flow**
@@ -195,7 +221,7 @@ Class diagram: [`docs/diagrams/entities.puml`](docs/diagrams/entities.puml)
 
 ### Domain services
 - `CircuitSimulator`, `TruthTableChecker` and `TruthTableGenerator` compute a circuit's outputs,
-compare a circuit with a table, and list a circuit's full table.
+  compare a circuit with a table, and list a circuit's full table.
 - `entity.expression` parses and evaluates Boolean expressions such as `A & !B | C` and reports syntax errors with zero-based character positions.
 
 ---

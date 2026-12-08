@@ -30,7 +30,8 @@ public final class LlmTutorGateway implements TutorGateway {
 
     @Override
     public String reply(TutorRequest request) throws TutorUnavailableException {
-        LlmRequest llmRequest = new LlmRequest(prompts.systemPrompt(request.circuit(), request.lastCheck()),
+        LlmRequest llmRequest = new LlmRequest(prompts.systemPrompt(request.circuit(), request.lastCheck(),
+                request.diagnosis()),
                 toLlmMessages(request.conversation().messages()), TEMPERATURE, MAX_OUTPUT_TOKENS, false);
         try {
             return llm.complete(llmRequest);

@@ -8,4 +8,14 @@ public interface TutorChatOutputBoundary {
 
     /** The message was not sent, or the tutor could not answer; the conversation is unchanged. */
     void prepareFailView(String errorMessage);
+
+    /**
+     * The student pressed a hint they have not unlocked yet.
+     *
+     * @param message       which hint to use first
+     * @param hintsUnlocked the highest hint level the student may press now (1 to 3)
+     */
+    default void prepareHintLockedView(String message, int hintsUnlocked) {
+        prepareFailView(message);
+    }
 }
