@@ -147,8 +147,11 @@ still reach the student.
 3. The student saves it as a Logisim file, or makes it the current circuit to check and discuss.
 
 **Alternative flows**
-- The AI's design is invalid or does not match its own description: the app retries, then
-  explains that it could not build the circuit.
+- The description is blank or exceeds 500 characters: the app displays
+  a validation message without requesting a design.
+- Generation fails, the design is invalid, simulation fails, or a supplied
+  expression disagrees with the simulated outputs: the app makes up to
+  three build attempts, then reports an error.
 
 The build use case validates the generated design, assembles it into a circuit,
 and computes its truth table. It checks any supplied output expressions against
@@ -181,9 +184,9 @@ and tutor discussion.
 | Team Member | MVP Use Case | Status |
 |-------------|--------------|--------|
 | Aryan | Use Cases 1, 2 and 3: open, check, save and load | Done |
-| Alice | Use Case 4: AI connection | Done (pull request #5) |
-| Ivy | Use Case 5: tutor chat | Basic AI chat merged in #5; hint buttons, safety filter and offline tutor still to do |
-| Arian | Use Case 6: build from a description | Implemented in PR #27: Builder UI, circuit preview, verified Logisim export, and transfer to Workspace. |
+| Alice | Use Case 4: AI connection | Done: AI settings and shared client infrastructure in PR #5; Claude and ChatGPT provider support in PR #28. |
+| Ivy | Use Case 5: tutor chat | Done: basic AI chat in PR #5; graded hints, answer filtering, and offline tutor in PR #25; faulty-gate finder, improved filtering, hint unlocking, and saved chats in PR #31. |
+| Arian | Use Case 6: build from a description | Done: Boolean expression parser in PR #20; build use case in PR #22; AI design generator in PR #23; Logisim export in PR #26; Swing Builder, preview, verified saving, and Workspace transfer in PR #27. |
 ---
 
 ## Entities
@@ -260,8 +263,26 @@ Claude Haiku 5.5 and Gemini 3.5 Flash-Lite do not take `temperature`, and both t
 replying, so their clients never send `temperature` and always allow enough output tokens.
 `gemini-2.5-flash-lite` is no longer offered to new Gemini keys (issue #15).
 
-**Data persistence:** expected truth tables are saved to and loaded from text files (Use Case 3).
-AI settings are saved to `data/settings.json` by `JsonSettingsStore` (Use Case 4).
+**Data persistence:**
+- **Expected truth tables (Use Case 3):** saved to and loaded from `.txt`
+  files, preserving the student's original text and comments. Tables are
+  validated before saving.
+- **AI settings (Use Case 4):** API keys and provider order are stored
+  locally in `data/settings.json` and restored across application restarts.
+- **Tutor conversations (Use Case 5):** saved to and loaded from JSON
+  files so students can reopen previous conversations.
+- **Generated circuits (Use Case 6):** exported as Logisim `.circ` files.
+  The app reloads each exported file and compares its complete truth table
+  with the original circuit before reporting verified success.
+- **Workspace downloads (supporting Use Cases 1, 2, and 5):** students can
+  export the circuit drawing as `.png`, check results as `.csv`, and the
+  displayed chat as `.txt`. These exports provide copies of the displayed
+  information rather than restoring the complete Workspace session.
+
+The current Workspace circuit, latest check result, and latest successfully
+built circuit are held in memory. They are not automatically restored after
+restarting the application. The project uses file-based persistence rather
+than a database.
 
 ---
 
@@ -288,8 +309,23 @@ mvn compile exec:java   # launch the app
 mvn verify              # Checkstyle + every test (CI runs this on each pull request)
 ```
 
-Try it: open `src/test/resources/circuits/half_adder.circ`, type the table from the screenshot
-above, and press Check.
+Try it: open `src/test/resources/circuits/half_adder.circ`, Try it: open `src/test/resources/circuits/half_adder.circ`, paste the
+following expected table into Workspace, and press **Check**:
+
+```text
+inputs: A, B
+outputs: Cout, Sum
+0 0 | 0 0
+0 1 | 0 1
+1 0 | 0 1
+1 1 | 1 0
+```
+
+All four rows should pass.
+
+For AI features, open **Settings**, enter a supported provider's API key,
+save the settings, and test the connection. Circuit checking works
+without an API key; the tutor also supports offline hints.
 
 Optional environment variables (for the AI features): `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`,
 `OPENAI_API_KEY` (and `ANTHROPIC_MODEL`, `GEMINI_MODEL`, `OPENAI_MODEL` to change the model),
@@ -297,12 +333,18 @@ Optional environment variables (for the AI features): `ANTHROPIC_API_KEY`, `GEMI
 
 ---
 
+## Final Presentation
+
+[Download the final presentation](docs/LogiCoach_Presentation.pptx)
+
 ## Notes
 
 - **New to the code? Read [`docs/code-guide.md`](docs/code-guide.md) first.** It lists the ten
   files that matter and a checklist for adding a use case.
-- **Architecture:** Clean Architecture with one package per layer; dependencies point inward
-  only (`app -> view / data_access -> interface_adapter -> use_case -> entity`).
+- **Architecture:** Clean Architecture with one package per layer:
+  `view -> interface_adapter -> use_case -> entity`
+  and `data_access -> use_case -> entity`.
+  `app.AppBuilder` wires the concrete implementations.
   `DependencyRuleTest` fails the build if a layer imports something it must not.
 - **Code quality:** Checkstyle (`checkstyle.xml`) runs in `mvn verify` and in CI.
 - **Design choices** and their reasons: [`docs/design-decisions.md`](docs/design-decisions.md).
